@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `gry -h` now ends with a short examples preview: indexing, searching,
+  tracing, bounded task context, client installation, serving MCP, and one-shot
+  tool invocation.
+
+### Fixed
+
+- `gry install --client ohgo` now writes `trust: "local"` and classifies
+  `get_task_context` as a read tool. The previous entry left OHGO reporting the
+  server as untrusted and refusing `get_task_context` as an unknown capability.
+
 ## 1.0.5 — 2026-11-22
 
 ### Added

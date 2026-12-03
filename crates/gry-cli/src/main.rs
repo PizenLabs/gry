@@ -24,7 +24,17 @@ static QUIET_OUTPUT: AtomicBool = AtomicBool::new(false);
     name = "gry",
     version,
     about = "gry — local-first code intelligence for AI agents",
-    long_about = "gry indexes a repository into a persistent knowledge graph and serves it over MCP or the CLI."
+    long_about = "gry indexes a repository into a persistent knowledge graph and serves it over MCP or the CLI.",
+    after_help = "Examples:
+  gry index . --name my-app          index the current repository
+  gry search my-app \"parse\"          search symbols by text or name
+  gry search my-app --name-pattern Execute
+  gry trace my-app Engine.parse      trace callers and callees
+  gry context my-app --task \"add pagination\"
+                                     assemble bounded task context
+  gry install --client auto          configure detected agent harnesses
+  gry serve                          run the MCP server over stdio
+  gry cli list_projects              invoke one MCP tool once"
 )]
 struct Cli {
     /// SQLite database path (overrides GRY_DB).
@@ -1726,6 +1736,9 @@ fn configure_client(
                 "command": exe,
                 "args": ["serve"],
                 "env": ["GRY_CACHE_DIR", "GRY_DB"],
+                // Provenance metadata only: OHGO treats trust as descriptive,
+                // never as authority. The binary is a local executable.
+                "trust": "local",
                 "tools": {
                     "index_repository": "mutate",
                     "search_graph": "read",
@@ -1742,6 +1755,7 @@ fn configure_client(
                     "index_status": "read",
                     "check_index_coverage": "read",
                     "detect_changes": "read",
+                    "get_task_context": "read",
                     "manage_adr": "mutate",
                     "ingest_traces": "mutate"
                 },

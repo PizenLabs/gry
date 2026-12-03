@@ -394,7 +394,9 @@ fn ohgo_install_preserves_settings_and_classifies_tools() {
     assert_eq!(servers[0]["name"], "gry");
     assert_eq!(servers[0]["args"][0], "serve");
     assert_eq!(servers[0]["env"][0], "GRY_CACHE_DIR");
+    assert_eq!(servers[0]["trust"], "local");
     assert_eq!(servers[0]["tools"]["search_graph"], "read");
+    assert_eq!(servers[0]["tools"]["get_task_context"], "read");
     assert_eq!(servers[0]["tools"]["index_repository"], "mutate");
     assert!(servers[0]["allowMutation"].is_null());
 

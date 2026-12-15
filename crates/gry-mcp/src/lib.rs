@@ -1,4 +1,4 @@
-//! MCP server: tools, prompts and JSON-RPC transport.
+//! MCP server: tools, prompts, resources and JSON-RPC transport.
 
 pub mod handlers;
 pub mod render;

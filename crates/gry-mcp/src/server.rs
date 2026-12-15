@@ -111,6 +111,9 @@ impl Server {
             "tools/call" => self.tools_call(&params),
             "prompts/list" => Ok(prompts_list()),
             "prompts/get" => self.prompts_get(&params),
+            "resources/list" => Ok(resources_list()),
+            "resources/templates/list" => Ok(resource_templates_list()),
+            "resources/read" => self.resources_read(&params),
             "roots/list" => Ok(json!({"roots": self.roots.lock().clone()})),
             "logging/setLevel" => Ok(json!({})),
             other => Err((-32601, format!("method not found: {other}"))),
@@ -163,11 +166,18 @@ impl Server {
             "serverInfo": {
                 "name": "gry",
                 "version": env!("CARGO_PKG_VERSION"),
-                "title": "gry code intelligence"
+                "title": "gry code intelligence",
+                "description": "Local-first code intelligence for AI agents. Turns a repository into a persistent, queryable knowledge graph spanning source code, tests, docs, config, packages, and infrastructure.",
+                "websiteUrl": "https://github.com/PizenLabs/gry",
+                "icons": [{
+                    "src": "https://raw.githubusercontent.com/PizenLabs/onpic/refs/heads/main/gry/gry.png",
+                    "mimeType": "image/png"
+                }]
             },
             "capabilities": {
                 "tools": {"listChanged": false},
-                "prompts": {"listChanged": false}
+                "prompts": {"listChanged": false},
+                "resources": {"subscribe": false, "listChanged": false}
             },
             "instructions": instructions(self.profile),
             "_meta": {"toolProfile": profile}
@@ -252,6 +262,34 @@ impl Server {
         }
     }
 
+    fn resources_read(&self, params: &Value) -> Result<Value, (i64, String)> {
+        let uri = params
+            .get("uri")
+            .and_then(Value::as_str)
+            .ok_or_else(|| (-32602, "invalid params: missing resource uri".to_string()))?;
+        let roots_guard = self.roots.lock();
+        let ctx = Ctx {
+            config: &self.config,
+            jobs: &self.jobs,
+            last_project: &self.last_project,
+            roots: &roots_guard,
+            profile: self.profile,
+        };
+        match crate::handlers::read_resource(&ctx, uri) {
+            Ok(value) => {
+                let text = serde_json::to_string(&value).unwrap_or_else(|_| "{}".to_string());
+                Ok(json!({
+                    "contents": [{
+                        "uri": uri,
+                        "mimeType": "application/json",
+                        "text": text
+                    }]
+                }))
+            }
+            Err(error) => Err((-32002, error.to_string())),
+        }
+    }
+
     fn prompts_get(&self, params: &Value) -> Result<Value, (i64, String)> {
         let name = params
             .get("name")
@@ -330,6 +368,41 @@ fn prompts_list() -> Value {
     })
 }
 
+fn resources_list() -> Value {
+    json!({
+        "resources": [
+            {
+                "uri": "gry://projects",
+                "name": "projects",
+                "title": "Indexed projects",
+                "description": "All indexed projects with their roots, modes, and generation status.",
+                "mimeType": "application/json"
+            }
+        ]
+    })
+}
+
+fn resource_templates_list() -> Value {
+    json!({
+        "resourceTemplates": [
+            {
+                "uriTemplate": "gry://projects/{project}/status",
+                "name": "project_status",
+                "title": "Project index status",
+                "description": "Index freshness, counts, and coverage diagnostics for an indexed project.",
+                "mimeType": "application/json"
+            },
+            {
+                "uriTemplate": "gry://projects/{project}/schema",
+                "name": "project_graph_schema",
+                "title": "Project graph schema",
+                "description": "Node labels and edge types in the project knowledge graph.",
+                "mimeType": "application/json"
+            }
+        ]
+    })
+}
+
 fn error_response(id: Option<Value>, code: i64, message: &str) -> Value {
     json!({
         "jsonrpc": "2.0",
@@ -338,7 +411,7 @@ fn error_response(id: Option<Value>, code: i64, message: &str) -> Value {
     })
 }
 
-fn percent_decode(input: &str) -> String {
+pub(crate) fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -469,6 +542,10 @@ mod tests {
             .unwrap();
         assert_eq!(response["result"]["protocolVersion"], "2025-11-25");
         assert_eq!(response["result"]["serverInfo"]["name"], "gry");
+        assert_eq!(
+            response["result"]["capabilities"]["resources"]["subscribe"],
+            false
+        );
         assert!(response["result"]["instructions"]
             .as_str()
             .unwrap()
@@ -476,6 +553,56 @@ mod tests {
         let tools = all_tools(&mut server);
         assert_eq!(tools.len(), 18);
         assert!(tools.iter().any(|t| t["name"] == "query_graph"));
+    }
+
+    #[test]
+    fn resources_list_read_and_templates() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = Config {
+            cache_dir: dir.path().join("cache"),
+            db_path: dir.path().join("cache/graph.db"),
+            allowed_root: None,
+            workers: 1,
+            max_files: None,
+            max_source_mb: None,
+            settings: gry_core::config::RuntimeSettings::default(),
+        };
+        let mut server = Server::new(config, ToolProfile::All);
+        let list = server
+            .handle(json!({"jsonrpc":"2.0","id":5,"method":"resources/list"}))
+            .unwrap();
+        let resources = list["result"]["resources"].as_array().unwrap();
+        assert_eq!(resources.len(), 1);
+        assert_eq!(resources[0]["uri"], "gry://projects");
+
+        let templates = server
+            .handle(json!({"jsonrpc":"2.0","id":6,"method":"resources/templates/list"}))
+            .unwrap();
+        let templates = templates["result"]["resourceTemplates"].as_array().unwrap();
+        assert_eq!(templates.len(), 2);
+        assert_eq!(
+            templates[0]["uriTemplate"],
+            "gry://projects/{project}/status"
+        );
+
+        let read = server
+            .handle(json!({
+                "jsonrpc":"2.0","id":7,"method":"resources/read",
+                "params":{"uri":"gry://projects"}
+            }))
+            .unwrap();
+        let text = read["result"]["contents"][0]["text"].as_str().unwrap();
+        let value: Value = serde_json::from_str(text).unwrap();
+        assert!(value["projects"].is_array());
+        assert_eq!(value["total"], 0);
+
+        let missing = server
+            .handle(json!({
+                "jsonrpc":"2.0","id":8,"method":"resources/read",
+                "params":{"uri":"gry://missing"}
+            }))
+            .unwrap();
+        assert_eq!(missing["error"]["code"], -32002);
     }
 
     #[test]

@@ -791,3 +791,45 @@ fn traces_tool(
     )?;
     Ok((value, format(args), 0))
 }
+
+/// Reads an MCP resource URI into its JSON value.
+pub fn read_resource(ctx: &Ctx<'_>, uri: &str) -> gry_core::GryResult<Value> {
+    if uri == "gry://projects" {
+        let store = ctx.store()?;
+        let limit = 50usize;
+        let (projects, total) = store.list_projects(limit, 0, false)?;
+        let has_more = limit < total as usize;
+        return Ok(json!({
+            "projects": projects,
+            "total": total,
+            "limit": limit,
+            "offset": 0,
+            "has_more": has_more,
+            "next_offset": if has_more { Some(limit) } else { None },
+        }));
+    }
+    let rest = uri
+        .strip_prefix("gry://projects/")
+        .ok_or_else(|| gry_core::GryError::invalid(format!("unknown resource: {uri}")))?;
+    let (project_segment, kind) = rest
+        .rsplit_once('/')
+        .ok_or_else(|| gry_core::GryError::invalid(format!("unknown resource: {uri}")))?;
+    if project_segment.is_empty() || kind.is_empty() {
+        return Err(gry_core::GryError::invalid(format!(
+            "unknown resource: {uri}"
+        )));
+    }
+    let args = Map::from_iter([(
+        "project".to_string(),
+        Value::String(crate::server::percent_decode(project_segment)),
+    )]);
+    let project = ctx.project(&args)?;
+    let store = ctx.store()?;
+    match kind {
+        "status" => index_status(&store, &project, false, "none"),
+        "schema" => get_graph_schema(&store, &project, "none", 50, 0),
+        _ => Err(gry_core::GryError::invalid(format!(
+            "unknown resource: {uri}"
+        ))),
+    }
+}

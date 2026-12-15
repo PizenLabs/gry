@@ -158,7 +158,7 @@ full list of node labels, edge types and the language set is in the [README](../
 |---|---|---|---|
 | MCP-01 | VERIFIED | M | version negotiation, server info, instructions, capabilities |
 | MCP-02 | VERIFIED | M | 18 tools, annotations, `_meta.alwaysLoad`, cursor paging, profiles |
-| MCP-03 | VERIFIED | M | 2 prompts with validation |
+| MCP-03 | VERIFIED | M | 2 prompts with validation; 1 resource + 2 resource templates with validation |
 | MCP-04 | VERIFIED | M, CLI | sync/async/status, modes, persistence, cross-repo targets |
 | MCP-05 | VERIFIED | M | list paging/stats, explicit delete |
 | MCP-06 | VERIFIED | M | status/coverage |

@@ -220,8 +220,10 @@ Git history returns `run_all`. The publisher writes an artifact + coverage + SHA
 ## 9. MCP and CLI
 
 The MCP server is a compact JSON-RPC 2.0 implementation over stdio (newline-delimited; also accepts
-Content-Length framing). It exposes 18 tools, two prompts, protocol negotiation, tool annotations,
-`alwaysLoad` metadata for the discovery trio, and `all` / `analysis` / `scout` profiles. The
+Content-Length framing). It exposes 18 tools, two prompts, one resource plus two resource
+templates (`gry://projects`, `gry://projects/{project}/status`, `gry://projects/{project}/schema`),
+protocol negotiation, tool annotations, `alwaysLoad` metadata for the discovery trio, and
+`all` / `analysis` / `scout` profiles. The
 default output is compact JSON; `format:"json"` pretty-prints it. `max_output_tokens` is enforced as
 a deterministic 4-bytes/token ceiling with whole-row truncation and continuation metadata.
 

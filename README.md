@@ -124,6 +124,8 @@ coverage, ownership rules, and troubleshooting.
 
 ### From crates.io
 
+gry is distributed as prebuilt binaries and as a Cargo crate; it is not published to npm or PyPI.
+
 ```bash
 cargo install gry --locked
 ```
@@ -224,7 +226,9 @@ gry cli index_repository --repo-path /path/to/repo --mode full
 
 ## MCP integration
 
-`gry serve` speaks MCP over stdio. Configure a client manually:
+`gry serve` speaks MCP over stdio with 18 tools, two prompts (`explore_codebase`,
+`review_change_impact`), and resources (`gry://projects`, `gry://projects/{project}/status`,
+`gry://projects/{project}/schema`). Configure a client manually:
 
 ```json
 {

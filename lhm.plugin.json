@@ -1,22 +1,74 @@
 {
-  "identifier": "pizenlabs-gry",
-  "name": "gry",
-  "version": "1.0.6",
   "author": "PizenLabs",
   "authorUrl": "https://github.com/PizenLabs",
-  "category": "developer",
-  "description": "Local-first code intelligence for AI agents. Turns a repository into a persistent, queryable knowledge graph spanning source code, tests, docs, config, packages, and infrastructure, served over MCP.",
+  "description": "Local-first code intelligence for AI agents. Turns a repository into a persistent, queryable knowledge graph spanning source code, tests, docs, config, packages, and infrastructure.",
   "homepage": "https://github.com/PizenLabs/gry",
   "icon": "https://raw.githubusercontent.com/PizenLabs/onpic/refs/heads/main/gry/gry.png",
-  "tags": [
-    "code-intelligence",
-    "mcp",
-    "code-graph",
-    "static-analysis",
-    "tree-sitter",
-    "architecture",
-    "sqlite",
-    "code-search"
+  "identifier": "pizenlabs-gry",
+  "name": "gry",
+  "prompts": [
+    {
+      "name": "explore_codebase",
+      "title": "Explore codebase",
+      "description": "Explore a codebase with graph-first structural discovery.",
+      "arguments": [
+        {
+          "name": "project",
+          "description": "Indexed project name from list_projects.",
+          "required": true
+        },
+        {
+          "name": "question",
+          "description": "Architecture or implementation question to investigate.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "review_change_impact",
+      "title": "Review change impact",
+      "description": "Review affected callers, tests, boundaries, and risks.",
+      "arguments": [
+        {
+          "name": "project",
+          "description": "Indexed project name from list_projects.",
+          "required": true
+        },
+        {
+          "name": "change",
+          "description": "Change, symbol, or area whose impact should be reviewed.",
+          "required": true
+        },
+        {
+          "name": "base_branch",
+          "description": "Git branch or ref for detect_changes; defaults to main.",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "name": "projects",
+      "title": "Indexed projects",
+      "uri": "gry://projects",
+      "description": "All indexed projects with their roots, modes, and generation status.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "project_status",
+      "title": "Project index status",
+      "uriTemplate": "gry://projects/{project}/status",
+      "description": "Index freshness, counts, and coverage diagnostics for an indexed project.",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "project_graph_schema",
+      "title": "Project graph schema",
+      "uriTemplate": "gry://projects/{project}/schema",
+      "description": "Node labels and edge types in the project knowledge graph.",
+      "mimeType": "application/json"
+    }
   ],
   "tools": [
     {
@@ -73,6 +125,13 @@
         "required": [
           "repo_path"
         ]
+      },
+      "annotations": {
+        "title": "index_repository",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -180,6 +239,16 @@
             "default": "default"
           }
         }
+      },
+      "annotations": {
+        "title": "search_graph",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -233,6 +302,13 @@
         "required": [
           "query"
         ]
+      },
+      "annotations": {
+        "title": "query_graph",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -323,6 +399,16 @@
         "required": [
           "function_name"
         ]
+      },
+      "annotations": {
+        "title": "trace_path",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -388,6 +474,16 @@
         "required": [
           "qualified_name"
         ]
+      },
+      "annotations": {
+        "title": "get_code_snippet",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -430,10 +526,17 @@
             "default": "tree"
           }
         },
-        "additionalProperties": false,
         "required": [
           "file_path"
-        ]
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "title": "get_file_outline",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -479,6 +582,13 @@
             "maximum": 1000000
           }
         }
+      },
+      "annotations": {
+        "title": "get_graph_schema",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -526,6 +636,13 @@
           "target_project"
         ],
         "additionalProperties": false
+      },
+      "annotations": {
+        "title": "compare_graphs",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -584,6 +701,13 @@
             "default": "tree"
           }
         }
+      },
+      "annotations": {
+        "title": "get_architecture",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -714,6 +838,13 @@
             ]
           }
         ]
+      },
+      "annotations": {
+        "title": "search_code",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -758,6 +889,13 @@
             "default": false
           }
         }
+      },
+      "annotations": {
+        "title": "list_projects",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -774,6 +912,13 @@
         "required": [
           "project"
         ]
+      },
+      "annotations": {
+        "title": "delete_project",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -808,6 +953,13 @@
             "default": "tree"
           }
         }
+      },
+      "annotations": {
+        "title": "index_status",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -873,6 +1025,13 @@
             "default": "tree"
           }
         }
+      },
+      "annotations": {
+        "title": "check_index_coverage",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -971,6 +1130,16 @@
             "default": "tree"
           }
         }
+      },
+      "annotations": {
+        "title": "get_task_context",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -1100,6 +1269,13 @@
             "default": "tree"
           }
         }
+      },
+      "annotations": {
+        "title": "detect_changes",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1153,10 +1329,17 @@
             "default": "tree"
           }
         },
-        "additionalProperties": false,
         "required": [
           "project"
-        ]
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "title": "manage_adr",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -1201,7 +1384,26 @@
           "traces",
           "project"
         ]
+      },
+      "annotations": {
+        "title": "ingest_traces",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     }
+  ],
+  "version": "1.0.6",
+  "category": "developer",
+  "tags": [
+    "code-intelligence",
+    "mcp",
+    "code-graph",
+    "static-analysis",
+    "tree-sitter",
+    "architecture",
+    "sqlite",
+    "code-search"
   ]
 }

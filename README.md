@@ -10,7 +10,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Rust 1.85+](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org/)
 [![MCP](https://img.shields.io/badge/MCP-stdio-6f42c1.svg)](https://modelcontextprotocol.io/)
-[![MCP Badge](https://lobehub.com/badge/mcp/pizenlabs-gry)](https://lobehub.com/mcp/pizenlabs-gry)
+[![MCP Badge](https://lobehub.com/badge/mcp/pizenlabs-gry?style=plastic)](https://lobehub.com/mcp/pizenlabs-gry)
 
 </div>
 

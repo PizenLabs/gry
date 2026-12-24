@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.7 — 2026-12-24
+
 ### Added
 
 - Tag-synced releases: `scripts/release.sh` (`check`/`bump`/`tag`/`notes`)

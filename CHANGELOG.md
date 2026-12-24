@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Tag-synced releases: `scripts/release.sh` (`check`/`bump`/`tag`/`notes`)
+  keeps the `vX.Y.Z` git tag, the Cargo workspace version (including the
+  internal `gry-*` dependencies and `Cargo.lock`), and the `CHANGELOG.md`
+  section identical. The release workflow now fails before building when a
+  tag does not match the workspace version, and publishes the matching
+  CHANGELOG section as the GitHub release notes; `scripts/publish.sh`
+  applies the same check before uploading to crates.io. Use
+  `make bump-version V=X.Y.Z` and `make release-tag` to cut a release.
+
 ## 1.0.6 — 2026-12-03
 
 ### Added

@@ -48,6 +48,11 @@ jobs:
       - name: Check shell scripts
         run: for f in scripts/*.sh; do bash -n "$f"; done
 
+      - name: Check Cargo version, lockfile, and changelog sync
+        run: |
+          bash scripts/release.sh check
+          bash scripts/release_test.sh
+
       - name: Check
         run: cargo check --workspace --all-targets --locked
 

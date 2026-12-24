@@ -43,6 +43,17 @@ die() {
 [ -n "$VERSION" ] || die "could not read the workspace version from Cargo.toml"
 command -v cargo >/dev/null 2>&1 || die "cargo is not installed"
 
+# crates.io versions are immutable and must equal the release tag. When
+# publishing from a tagged commit (or with TAG set), refuse any mismatch
+# before uploading the first crate.
+release_tag="${TAG:-}"
+if [ -z "$release_tag" ] && command -v git >/dev/null 2>&1; then
+  release_tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+fi
+if [ -n "$release_tag" ]; then
+  bash scripts/release.sh check "$release_tag"
+fi
+
 cargo_home="${CARGO_HOME:-$HOME/.cargo}"
 if [ "$DRY_RUN" != "1" ] && [ -z "${CARGO_REGISTRY_TOKEN:-}" ] &&
   [ ! -f "${cargo_home}/credentials.toml" ] && [ ! -f "${cargo_home}/credentials" ]; then

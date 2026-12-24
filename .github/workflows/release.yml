@@ -15,7 +15,9 @@ name: Release
 # SDKROOT. Zig emits an ad-hoc code signature for arm64 Mach-O itself, which is
 # what Apple Silicon requires in order to execute the binary.
 #
-# Release jobs run only for version tags or a manual dispatch.
+# Gated on scripts/release.sh: a vX.Y.Z tag must match the Cargo workspace
+# version (and Cargo.lock / CHANGELOG) or the verify job fails before any
+# build starts. The GitHub release body is the CHANGELOG section for the tag.
 
 on:
   push:
@@ -33,8 +35,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: verify tag matches Cargo version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      # Tag: exact tag/Cargo/lock/changelog match. Manual dispatch from a
+      # branch: internal consistency only (the branch name is not a version).
+      - name: Check version/tag sync
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            bash scripts/release.sh check "${{ github.ref_name }}"
+          else
+            bash scripts/release.sh check
+          fi
+
   build:
     name: build ${{ matrix.target }}
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -207,6 +229,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Re-check at the publish boundary and take the notes from CHANGELOG,
+      # so the GitHub release body is exactly the tagged version's section.
+      # Kept outside dist/ so it is not uploaded as an asset.
+      - name: Verify tag and extract CHANGELOG notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/release.sh check "${{ github.ref_name }}"
+          bash scripts/release.sh notes "${{ github.ref_name }}" > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+
       - name: Download all artifacts
         uses: actions/download-artifact@v5
         with:
@@ -230,7 +263,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          generate_release_notes: true
+          tag_name: ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/release-notes.md
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

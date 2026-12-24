@@ -18,7 +18,7 @@ PKG_VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 
 	check fmt fmt-check clippy lint test test-unit test-integration test-doc \
 	test-install test-opencode \
 	doc doc-open run install uninstall bench differential smoke verify \
-	package publish-dry-run publish version clean clean-target dist dist-clean
+	package publish-dry-run publish version version-check bump-version release-tag clean clean-target dist dist-clean
 
 ## help: list available targets
 help:
@@ -149,6 +149,19 @@ publish: verify package
 version:
 	@echo "workspace $(PKG_VERSION)"
 	@if [ -x "$(GRY_BIN)" ]; then "$(GRY_BIN)" --version; else echo "$(GRY_BIN): not built"; fi
+
+## version-check: verify Cargo version, Cargo.lock and CHANGELOG match TAG= (default: internal consistency)
+version-check:
+	bash scripts/release.sh check $(if $(TAG),$(TAG),)
+
+## bump-version: set the workspace version everywhere (V=1.1.0); updates Cargo.toml, Cargo.lock, CHANGELOG.md
+bump-version:
+	@test -n "$(V)" || { echo "usage: make bump-version V=1.1.0" >&2; exit 2; }
+	bash scripts/release.sh bump "$(V)"
+
+## release-tag: create the annotated git tag for V= (default: workspace version); PUSH=1 also pushes it
+release-tag:
+	bash scripts/release.sh tag $(if $(V),$(V),) $(if $(PUSH),--push,)
 
 ## dist: build a stripped release binary and print its checksum
 dist: release

@@ -150,33 +150,57 @@ The check is skipped with a clear message when the reference binary is not insta
 
 ## Release process
 
-1. Update `CHANGELOG.md` and the version in the workspace `Cargo.toml`.
-2. Run the verification checklist on a clean checkout.
+The git tag is the release identity: `vX.Y.Z` must match the Cargo workspace
+version in `Cargo.toml`, every internal `gry-*` dependency version,
+`Cargo.lock`, and the `## X.Y.Z` section in `CHANGELOG.md`.
+`scripts/release.sh` is the single tool that enforces and produces that sync
+(also exposed as `make version-check`, `make bump-version`, and
+`make release-tag`):
+
+1. Add entries under `## Unreleased` in `CHANGELOG.md`, then bump the
+   version (`make bump-version V=1.1.0`). This rewrites the workspace
+   version and internal dependency versions in `Cargo.toml`, refreshes
+   `Cargo.lock`, renames `## Unreleased` to `## 1.1.0 — <date>`, and leaves a
+   fresh `## Unreleased` section. Commit the result.
+2. Run the verification checklist on a clean checkout, including
+   `make version-check TAG=v1.1.0`.
 3. Confirm `docs/CAPABILITIES.md` still matches the implementation and that every known limit is
    listed.
 4. Build with `cargo build --release --bin gry` and record the binary size.
-5. Tag the release (`git tag v1.0.0 && git push origin v1.0.0`). The
-   [release workflow](../.github/workflows/release.yml) builds and attaches:
+5. Tag the release from the clean, committed tree
+   (`make release-tag V=1.1.0`, or `PUSH=1` to push the tag immediately).
+   `scripts/release.sh tag` re-runs the sync check, requires non-empty
+   CHANGELOG notes for the version, and refuses a dirty tree or an existing
+   tag. The [release workflow](../.github/workflows/release.yml) then:
 
-   - `gry-aarch64-apple-darwin.tar.gz`
-   - `gry-x86_64-apple-darwin.tar.gz`
-   - `gry-x86_64-unknown-linux-gnu.tar.gz`
-   - `gry-aarch64-unknown-linux-gnu.tar.gz`
-   - `gry-x86_64-unknown-linux-musl.tar.gz`
-   - `gry-aarch64-unknown-linux-musl.tar.gz`
-   - `gry-x86_64-pc-windows-gnu.tar.gz`
-   - `SHA256SUMS` and `install.sh`
+   - fails in its `verify` job, before any build, if the tag does not match
+     the Cargo workspace version;
+   - builds and attaches:
 
-   All targets are cross-compiled on `ubuntu-latest`; no macOS or Windows
-   runners are used.
+     - `gry-aarch64-apple-darwin.tar.gz`
+     - `gry-x86_64-apple-darwin.tar.gz`
+     - `gry-x86_64-unknown-linux-gnu.tar.gz`
+     - `gry-aarch64-unknown-linux-gnu.tar.gz`
+     - `gry-x86_64-unknown-linux-musl.tar.gz`
+     - `gry-aarch64-unknown-linux-musl.tar.gz`
+     - `gry-x86_64-pc-windows-gnu.tar.gz`
+     - `SHA256SUMS` and `install.sh`
 
-   The attached `install.sh` is served at
-   `https://github.com/PizenLabs/gry/releases/latest/download/install.sh` and is the
-   canonical one-line install link.
+     All targets are cross-compiled on `ubuntu-latest`; no macOS or Windows
+     runners are used.
 
-6. The same tag publishes all seven crates to crates.io from the
-   `publish-crates` job. Set the `CARGO_REGISTRY_TOKEN` repository secret once
-   before the first release (see [crates.io publishing](#cratesio-publishing)).
+     The attached `install.sh` is served at
+     `https://github.com/PizenLabs/gry/releases/latest/download/install.sh` and is the
+     canonical one-line install link.
+
+   - creates the GitHub release for the tag with the `## X.Y.Z` section of
+     `CHANGELOG.md` (extracted by `scripts/release.sh notes`) as its body.
+
+6. Publish the same version to crates.io manually from the tagged commit
+   (`CONFIRM=yes make publish`; see [crates.io publishing](#cratesio-publishing)).
+   `scripts/publish.sh` re-runs the tag/Cargo sync check first and refuses to
+   upload if the current tag does not match the workspace version. crates.io
+   publishing is deliberately not a release-workflow job.
 
 `gry update` is implemented in `crates/gry-cli/src/update.rs`. It uses the public
 GitHub Releases assets (`releases/latest` plus the release redirect, with the public
@@ -227,9 +251,9 @@ per-dependency index wait with `WAIT_TIMEOUT` (seconds, default 900), and the at
 interrupted or times out mid-way, rerun the same command: crates that are already on crates.io are
 skipped and the remaining ones continue.
 
-For automated releases, add a repository secret named `CARGO_REGISTRY_TOKEN` containing a crates.io
-API token with publish scope. On a `v*` tag the release workflow checks that the tag matches the
-workspace version, then publishes all crates after the GitHub release assets are uploaded.
+crates.io publishing is manual (step 6 above). `scripts/publish.sh` checks the
+tag against the workspace version before uploading, so the crates.io version,
+the Cargo workspace version, and the GitHub release cannot diverge.
 
 Note that crates.io does not allow wildcard (`*`) dependency requirements, which is why the
 tree-sitter grammars in `gry-parse` are pinned to resolved versions.

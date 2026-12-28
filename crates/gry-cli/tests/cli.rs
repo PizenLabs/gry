@@ -227,11 +227,18 @@ fn install_auto_detects_configured_harnesses() {
         "{\"mcpServers\":{}}",
     )
     .unwrap();
+    fs::create_dir_all(home.path().join(".pi/agent")).unwrap();
+    fs::write(
+        home.path().join(".pi/agent/mcp.json"),
+        "{\"mcpServers\":{}}",
+    )
+    .unwrap();
 
     let output = Command::new(bin())
         .env("HOME", home.path())
         .env("PATH", "/nonexistent")
         .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .env_remove("PI_CODING_AGENT_DIR")
         .args(["--json", "install", "--client", "auto"])
         .output()
         .unwrap();
@@ -251,6 +258,7 @@ fn install_auto_detects_configured_harnesses() {
     assert!(configured.contains(&"claude"), "{value}");
     assert!(configured.contains(&"opencode"), "{value}");
     assert!(configured.contains(&"omp"), "{value}");
+    assert!(configured.contains(&"pi"), "{value}");
 
     let claude: Value =
         serde_json::from_slice(&fs::read(home.path().join(".claude.json")).unwrap()).unwrap();
@@ -267,12 +275,17 @@ fn install_auto_detects_configured_harnesses() {
             .unwrap();
     assert_eq!(omp["mcpServers"]["gry"]["type"], "stdio");
     assert_eq!(omp["mcpServers"]["gry"]["args"][0], "serve");
+    let pi: Value =
+        serde_json::from_slice(&fs::read(home.path().join(".pi/agent/mcp.json")).unwrap()).unwrap();
+    assert_eq!(pi["mcpServers"]["gry"]["args"][0], "serve");
+    assert!(!home.path().join(".pi/mcp.json").exists());
     assert!(!home.path().join(".codex/config.toml").exists());
 
     let output = Command::new(bin())
         .env("HOME", home.path())
         .env("PATH", "/nonexistent")
         .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .env_remove("PI_CODING_AGENT_DIR")
         .args(["--json", "uninstall", "--client", "auto"])
         .output()
         .unwrap();
@@ -289,6 +302,9 @@ fn install_auto_detects_configured_harnesses() {
         serde_json::from_slice(&fs::read(home.path().join(".omp/agent/mcp.json")).unwrap())
             .unwrap();
     assert!(omp["mcpServers"].get("gry").is_none());
+    let pi: Value =
+        serde_json::from_slice(&fs::read(home.path().join(".pi/agent/mcp.json")).unwrap()).unwrap();
+    assert!(pi["mcpServers"].get("gry").is_none());
 }
 
 #[test]
@@ -303,11 +319,18 @@ fn install_skill_targets_detected_harnesses() {
         "{\"mcpServers\":{}}",
     )
     .unwrap();
+    fs::create_dir_all(home.path().join(".pi/agent")).unwrap();
+    fs::write(
+        home.path().join(".pi/agent/mcp.json"),
+        "{\"mcpServers\":{}}",
+    )
+    .unwrap();
 
     let output = Command::new(bin())
         .env("HOME", home.path())
         .env("PATH", "/nonexistent")
         .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .env_remove("PI_CODING_AGENT_DIR")
         .args(["--quiet", "install", "--client", "claude", "--skill"])
         .output()
         .unwrap();
@@ -322,6 +345,7 @@ fn install_skill_targets_detected_harnesses() {
         .join(".config/opencode/skills/gry/SKILL.md")
         .exists());
     assert!(home.path().join(".omp/agent/skills/gry/SKILL.md").exists());
+    assert!(home.path().join(".pi/agent/skills/gry/SKILL.md").exists());
     assert!(home.path().join(".config/gry/SKILL.md").exists());
 }
 
@@ -332,6 +356,7 @@ fn install_all_configures_every_client() {
         .env("HOME", home.path())
         .env("PATH", "/nonexistent")
         .env("XDG_CONFIG_HOME", home.path().join(".config"))
+        .env_remove("PI_CODING_AGENT_DIR")
         .args(["--json", "install", "--client", "all"])
         .output()
         .unwrap();
@@ -342,11 +367,12 @@ fn install_all_configures_every_client() {
     );
     let value: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(value["status"], "configured");
-    assert_eq!(value["configured"].as_array().unwrap().len(), 18);
+    assert_eq!(value["configured"].as_array().unwrap().len(), 19);
     assert_eq!(value["failed"].as_array().unwrap().len(), 0);
     assert!(home.path().join(".codex/config.toml").exists());
     assert!(home.path().join(".cursor/mcp.json").exists());
     assert!(home.path().join(".omp/agent/mcp.json").exists());
+    assert!(home.path().join(".pi/agent/mcp.json").exists());
     if cfg!(target_os = "macos") {
         assert!(home
             .path()
@@ -363,6 +389,69 @@ fn install_all_configures_every_client() {
             .join(".config/Claude/claude_desktop_config.json")
             .exists());
     }
+}
+
+#[test]
+fn pi_install_writes_agent_mcp_json_and_honors_agent_dir() {
+    let home = tempfile::tempdir().unwrap();
+    let output = Command::new(bin())
+        .env("HOME", home.path())
+        .env("PATH", "/nonexistent")
+        .env_remove("PI_CODING_AGENT_DIR")
+        .args(["--json", "install", "--client", "pi"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["client"], "pi");
+    assert_eq!(value["status"], "installed");
+    let path = home.path().join(".pi/agent/mcp.json");
+    assert_eq!(value["path"], path.to_string_lossy().as_ref());
+    let config: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(config["mcpServers"]["gry"]["command"], bin());
+    assert_eq!(config["mcpServers"]["gry"]["args"][0], "serve");
+    assert!(!home.path().join(".pi/mcp.json").exists());
+
+    let output = Command::new(bin())
+        .env("HOME", home.path())
+        .env("PATH", "/nonexistent")
+        .env_remove("PI_CODING_AGENT_DIR")
+        .args(["--json", "uninstall", "--client", "pi"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let config: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert!(config["mcpServers"].get("gry").is_none());
+
+    let custom = home.path().join("pi-custom");
+    let output = Command::new(bin())
+        .env("HOME", home.path())
+        .env("PATH", "/nonexistent")
+        .env("PI_CODING_AGENT_DIR", "~/pi-custom")
+        .args(["--json", "install", "--client", "pi"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        value["path"],
+        custom.join("mcp.json").to_string_lossy().as_ref()
+    );
+    let config: Value =
+        serde_json::from_slice(&fs::read(custom.join("mcp.json")).unwrap()).unwrap();
+    assert_eq!(config["mcpServers"]["gry"]["args"][0], "serve");
 }
 
 #[test]

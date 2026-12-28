@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- Pi (`pi`) is now a supported MCP install target. `gry install --client pi` and
+  `--client auto` write `~/.pi/agent/mcp.json` (or `$PI_CODING_AGENT_DIR/mcp.json`
+  when set) instead of the unread `~/.pi/mcp.json`, `--client auto` detects Pi
+  through its agent directory or `pi` executable, and the agent skill is installed
+  to `~/.pi/agent/skills/gry/SKILL.md` when Pi is present.
+
 ## 1.0.7 — 2026-12-24
 
 ### Added

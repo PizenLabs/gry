@@ -1482,6 +1482,7 @@ const SUPPORTED_CLIENTS: &[(&str, &str)] = &[
     ("gemini", "Gemini CLI (~/.gemini/settings.json)"),
     ("opencode", "OpenCode (~/.config/opencode/opencode.json)"),
     ("omp", "OMP (~/.omp/agent/mcp.json)"),
+    ("pi", "Pi (~/.pi/agent/mcp.json)"),
     ("ohgo", "OHGO (~/.ohgo/settings.json)"),
     ("codex", "Codex CLI (~/.codex/config.toml)"),
     ("zed", "Zed (~/.config/zed/settings.json)"),
@@ -1889,6 +1890,7 @@ fn client_detected(client: &str) -> bool {
         "gemini" => home.join(".gemini").is_dir() || command_exists("gemini"),
         "opencode" => home.join(".config/opencode").is_dir() || command_exists("opencode"),
         "omp" => home.join(".omp/agent").is_dir() || command_exists("omp"),
+        "pi" => pi_agent_dir().is_dir() || command_exists("pi"),
         "ohgo" => home.join(".ohgo").is_dir() || command_exists("ohgo"),
         "codex" => home.join(".codex").is_dir() || command_exists("codex"),
         "zed" => {
@@ -2477,6 +2479,10 @@ guessing.
         if omp_home.is_dir() || omp_home.join("mcp.json").exists() {
             targets.push(omp_home.join("skills/gry/SKILL.md"));
         }
+        let pi_home = pi_agent_dir();
+        if pi_home.is_dir() || pi_home.join("mcp.json").exists() {
+            targets.push(pi_home.join("skills/gry/SKILL.md"));
+        }
         for path in &targets {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
@@ -2504,6 +2510,7 @@ fn client_config_path(client: &str) -> PathBuf {
         "gemini" => home.join(".gemini/settings.json"),
         "opencode" => home.join(".config/opencode/opencode.json"),
         "omp" => home.join(".omp/agent/mcp.json"),
+        "pi" => pi_agent_dir().join("mcp.json"),
         "ohgo" => home.join(".ohgo/settings.json"),
         "codex" => home.join(".codex/config.toml"),
         "zed" => home.join(".config/zed/settings.json"),
@@ -2527,6 +2534,23 @@ fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn pi_agent_dir() -> PathBuf {
+    let Some(value) = std::env::var_os("PI_CODING_AGENT_DIR") else {
+        return home_dir().join(".pi/agent");
+    };
+    if value.is_empty() {
+        return home_dir().join(".pi/agent");
+    }
+    let raw = PathBuf::from(&value);
+    if raw == Path::new("~") {
+        return home_dir();
+    }
+    if let Some(rest) = raw.to_str().and_then(|text| text.strip_prefix("~/")) {
+        return home_dir().join(rest);
+    }
+    raw
 }
 
 fn dirs_config() -> PathBuf {

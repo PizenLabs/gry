@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.8 — 2026-12-29
+
 ### Fixed
 
 - Pi (`pi`) is now a supported MCP install target. `gry install --client pi` and

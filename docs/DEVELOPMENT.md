@@ -196,11 +196,13 @@ version in `Cargo.toml`, every internal `gry-*` dependency version,
    - creates the GitHub release for the tag with the `## X.Y.Z` section of
      `CHANGELOG.md` (extracted by `scripts/release.sh notes`) as its body.
 
-6. Publish the same version to crates.io manually from the tagged commit
-   (`CONFIRM=yes make publish`; see [crates.io publishing](#cratesio-publishing)).
-   `scripts/publish.sh` re-runs the tag/Cargo sync check first and refuses to
-   upload if the current tag does not match the workspace version. crates.io
-   publishing is deliberately not a release-workflow job.
+6. Publish the same version to crates.io automatically from the tagged commit
+   via the release workflow's `publish-crates` job (`scripts/publish.sh`; see
+   [crates.io publishing](#cratesio-publishing)). It uses the
+   `CARGO_REGISTRY_TOKEN` repository secret, re-runs the tag/Cargo sync check
+   first, and refuses to upload if the tag does not match the workspace
+   version. The job runs only on tag pushes, after the GitHub release is
+   created; `workflow_dispatch` never publishes to crates.io.
 
 `gry update` is implemented in `crates/gry-cli/src/update.rs`. It uses the public
 GitHub Releases assets (`releases/latest` plus the release redirect, with the public
@@ -233,7 +235,9 @@ The dry run validates each package's contents and metadata with `cargo package`.
 `cargo publish --dry-run` resolves sibling crates from crates.io, so it only succeeds for `gry-core`
 before the first publish and for later crates once their dependencies are live.
 
-Publish manually (requires a crates.io token in `CARGO_REGISTRY_TOKEN`, or `cargo login`):
+Publishing happens automatically in the release workflow on a `vX.Y.Z` tag push
+(requires the repository secret `CARGO_REGISTRY_TOKEN`). For a local manual
+publish (requires a crates.io token in `CARGO_REGISTRY_TOKEN`, or `cargo login`):
 
 ```bash
 CONFIRM=yes make publish
@@ -251,9 +255,11 @@ per-dependency index wait with `WAIT_TIMEOUT` (seconds, default 900), and the at
 interrupted or times out mid-way, rerun the same command: crates that are already on crates.io are
 skipped and the remaining ones continue.
 
-crates.io publishing is manual (step 6 above). `scripts/publish.sh` checks the
-tag against the workspace version before uploading, so the crates.io version,
-the Cargo workspace version, and the GitHub release cannot diverge.
+The release workflow publishes crates.io from the tagged commit (step 6 above),
+and `scripts/publish.sh` checks the tag against the workspace version before
+uploading, so the crates.io version, the Cargo workspace version, and the
+GitHub release cannot diverge. A manual `CONFIRM=yes make publish` remains
+available for recovery or republishing a missing crate.
 
 Note that crates.io does not allow wildcard (`*`) dependency requirements, which is why the
 tree-sitter grammars in `gry-parse` are pinned to resolved versions.

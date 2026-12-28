@@ -18,6 +18,11 @@ name: Release
 # Gated on scripts/release.sh: a vX.Y.Z tag must match the Cargo workspace
 # version (and Cargo.lock / CHANGELOG) or the verify job fails before any
 # build starts. The GitHub release body is the CHANGELOG section for the tag.
+#
+# Tag pushes also publish the workspace crates to crates.io in dependency
+# order after the GitHub release succeeds, using scripts/publish.sh and the
+# CARGO_REGISTRY_TOKEN repository secret. Manual workflow_dispatch runs only
+# verify and build; they never publish to crates.io.
 
 on:
   push:
@@ -268,3 +273,31 @@ jobs:
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-crates:
+    name: Publish to crates.io
+    needs: [verify, release]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci
+
+      - name: Verify tag matches Cargo version
+        shell: bash
+        run: bash scripts/release.sh check "${{ github.ref_name }}"
+
+      - name: Publish workspace crates
+        shell: bash
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/publish.sh

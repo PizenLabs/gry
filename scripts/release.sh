@@ -311,7 +311,7 @@ $dirty"
   log "created tag v$version (matches Cargo workspace version $version)"
   if [ "$push" -eq 1 ]; then
     git -C "$ROOT" push origin "v$version"
-    log "pushed v$version; the release workflow will verify the tag and publish the GitHub release"
+    log "pushed v$version; the release workflow will verify the tag, publish the GitHub release, and publish the crates to crates.io"
   else
     log "push it with: git push origin v$version"
   fi
